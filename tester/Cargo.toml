@@ -1,0 +1,25 @@
+# Stand-in tester: runs a justScript app with justOS's own compiler and VM,
+# with pages read from a folder instead of the network.
+[package]
+name = "jhost"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[[bin]]
+name = "jhost"
+path = "src/main.rs"
+
+[dependencies]
+arcc-core = { path = "../../system/libs/arcc-core" }
+arc-vm = { path = "../../system/libs/arc-vm" }
+justgfx = { path = "../../system/libs/justgfx" }
+justkit = { path = "../../system/libs/justkit" }
+justimage = { path = "../../system/libs/justimage" }
+justui = { path = "stubs/justui" }
+justrt = { path = "stubs/justrt" }
+
+[workspace]
+
+[profile.release]
+opt-level = 2

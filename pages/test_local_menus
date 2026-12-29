@@ -1,0 +1,5 @@
+<title>Menus</title><header><p><a href="/">Site</a></p></header><p>Theme picker outside main</p>
+<main><h1>Title</h1><ul><li><a href="/1">l1</a><li><a href="/2">l2</a><li><a href="/3">l3</a><li><a href="/4">l4</a><li><a href="/5">l5</a><li><a href="/6">l6</a><li><a href="/7">l7</a><li><a href="/8">l8</a></ul>
+<h2>Head <a href="/w?action=edit">[edit]</a></h2><table><tr><td><a href="/v"></a></td><td></td><td>cell</td></tr></table>
+<p>The first real paragraph, long enough to count as the start of the content, so that menus above it are dropped from the reader view. Really, and a second sentence to give main enough text of its own to be chosen.</p>
+<ul><li><a href="/r1">r1</a><li><a href="/r2">r2</a><li><a href="/r3">r3</a><li><a href="/r4">r4</a><li><a href="/r5">r5</a><li><a href="/r6">r6</a><li><a href="/r7">r7</a><li><a href="/r8">related eight</a></ul></main>

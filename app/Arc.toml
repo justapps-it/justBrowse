@@ -1,0 +1,5 @@
+[package]
+name = "justbrowse"
+title = "just browse"
+version = "0.1.0"
+app_id = "it.justapps.justbrowse"

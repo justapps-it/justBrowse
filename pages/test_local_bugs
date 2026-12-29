@@ -1,0 +1,12 @@
+<title>Fixed bugs</title>
+<!-- 1: controls side by side lost the space between them; 2: not inside <pre> -->
+<div><button>Write Tests</button><button>Read a File</button></div>
+<pre><code>import { <button>createServer</button> } from 'node:http';</code></pre>
+<!-- 3: links side by side stuck together and repeated -->
+<div><a href="/get">Get it</a><a href="/get">Get it</a><a href="/support">Support</a></div>
+<!-- 4: "<b" inside words dropped the rest of the line -->
+<p>a<b in text
+<p>next</p>
+<!-- 5: an invisible mark was drawn as "?"; 6: links to a picture's own page -->
+<p>North&#xFEFF; East</p>
+<p><a href="/wiki/File:Flag.png"><img alt="Flag"></a></p>

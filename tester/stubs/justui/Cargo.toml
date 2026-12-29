@@ -1,0 +1,8 @@
+# The few types of justOS's justui that the view renderer uses.
+[package]
+name = "justui"
+version = "0.1.0"
+edition = "2021"
+publish = false
+[lib]
+path = "src/lib.rs"

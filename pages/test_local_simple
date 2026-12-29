@@ -1,0 +1,28 @@
+<!doctype html><html><head><title>Simple &amp; small</title></head><body>
+<header><h1>Header is not head</h1></header>
+<p>One paragraph with a <a href="/a">first link</a> and a <a href="b?x=1&amp;y=2">second link</a>, still one paragraph.</p>
+<h2>Entities</h2>
+<p>&amp;amp; must stay, &lt;b&gt; too &mdash; caf&eacute; &#8364;5 &#x41; &unknown; AT&T 5&nbsp;km</p>
+<h2>Broken</h2>
+<p>1 < 2 and 3 > 2 and a<b in text
+<p>Unclosed paragraph <b>unclosed bold
+<p title="x > y" data-a='z'>Quoted bracket survives</p>
+<a href=/unquoted>Unquoted attribute</a>
+<p>Line one<br>line two</p>
+<!-- a comment with <p>a tag</p> inside --> After comment.
+<h3>Lists</h3>
+<ul><li>alpha<ul><li>nested beta</li></ul></li><li><p>gamma in p</p></li></ul>
+<ol start="3"><li>three<li>four</ol>
+<table><tr><th>Name</th><th>Qty</th></tr><tr><td><p>Apple</p></td><td>3</td></tr></table>
+<pre>
+def f():
+    return 1 &lt; 2
+</pre>
+<blockquote><p>Quoted words.</p></blockquote>
+<hr>
+<img src="x.png" alt="A red &amp; blue bird">
+<script>if (a < b) document.write("<p>never shown</p>")</script>
+<style>p { color: red }</style>
+<svg><title>icon</title><path d="M0"/></svg><noscript>no script text</noscript><template><p>template</p></template>
+<p>The end.</p>
+</body></html>
