@@ -1,27 +1,93 @@
+<div align="center">
+
 # justBrowse
 
-A small browser written in [justScript](https://github.com/justapps-it/justScript).
-It is not a replacement for Chrome or Firefox: it runs no JavaScript.
+### A small web browser written in [justScript](https://github.com/justapps-it/justScript).
 
-| Folder | What it is | Runs on |
+[![License](https://img.shields.io/badge/license-GPL--3.0--or--later-171615?style=flat-square)](LICENSE)
+[![Language](https://img.shields.io/badge/written_in-justScript-ff5a1f?style=flat-square)](https://github.com/justapps-it/justScript)
+[![Status](https://img.shields.io/badge/status-experimental-171615?style=flat-square)](#what-does-not-work-yet)
+
+<img src="docs/justweb.png" alt="just web showing justos.dev" width="820">
+
+</div>
+
+> [!IMPORTANT]
+> justBrowse is an experiment, **not a replacement for Chrome or Firefox**.
+> It runs no JavaScript and supports only part of CSS.
+
+## Two browsers in one repository
+
+| | **just web** (`web/`) | **just browse** (`app/`) |
 |---|---|---|
-| `app/` | **just browse**, a text reader: tabs, bookmarks, history, find in page | justOS |
-| `web/` | **just web**, a partial CSS layout engine, with an ad blocker and extensions | Linux, with justScript's `main` |
-| `tester/`, `pages/` | headless checks of `app/` | inside a justOS checkout, as `justos/justbrowse/` |
+| What it is | a CSS layout engine that draws the page | a fast text reader |
+| Runs on | Linux, with justScript's `main` | justOS |
+| Has | ad blocker, extensions, back and forward | tabs, bookmarks, history, find in page, text size |
+
+## Try it
+
+You need Rust and [justScript](https://github.com/justapps-it/justScript).
 
 ```sh
-arcc run web                                    # just web
-JUSTWEB_URL=https://news.ycombinator.com arcc run web
+git clone https://github.com/justapps-it/justScript
+git clone https://github.com/justapps-it/justBrowse
+cd justScript && cargo build --release
+./target/release/arcc run ../justBrowse/web
 ```
 
-## Extensions of just web
+To open another page at start:
 
-Files in `~/.justweb/extensions/`. They are data: no code runs.
+```sh
+JUSTWEB_URL=https://news.ycombinator.com ./target/release/arcc run ../justBrowse/web
+```
 
-- `name.json`: `{"about": "", "block": [], "hide": [], "css": "", "redirect": [["from", "to"]]}`
-- `name.txt`: a filter list; only `||host^`, plain fragments of addresses and `##selector`
+## What just web does
 
-## Limits
+- **HTML and CSS**: selectors with classes, ids, attributes, `:not`, `:first-child`
+  and `::before`; variables, `calc()`, `clamp()`, media queries.
+- **Layout**: blocks, lines of text, flexbox, grids, tables, sticky bars.
+- **Pictures**: PNG, JPEG and WebP, backgrounds and masks.
+- **Ad blocker**: common ad and tracker hosts, ad boxes and cookie banners.
 
-CSS is supported only in part: many pages look different from a full browser.
-The limits of `app/` are in [LIMITS.md](LIMITS.md) (in Italian).
+## Extensions
+
+<img src="docs/extensions.png" alt="The extensions of just web" width="620">
+
+An extension is a file in `~/.justweb/extensions/`. It is data: **no code runs**,
+and Chrome extensions do not work.
+
+```json
+{
+  "about": "What it does",
+  "block": ["||ads.example.com"],
+  "hide": [".banner"],
+  "css": "body { background: #111 }",
+  "redirect": [["https://old.example.com/", "https://new.example.com/"]]
+}
+```
+
+A `.txt` file is a filter list; only `||host^`, plain pieces of addresses and
+`##selector` are read. There are examples in [`examples/extensions`](examples/extensions).
+
+## What does not work yet
+
+- JavaScript, forms (in just web), cookies, logins, video.
+- SVG pictures, shadows, most gradients, animations.
+- Many pages look different from a full browser; large ones take a few seconds.
+- just web does not run on justOS yet.
+
+The limits of just browse are listed in [LIMITS.md](LIMITS.md) (in Italian).
+
+## For developers
+
+`tester/` and `pages/` check just browse without a window. The tester uses
+justOS's own code, so it builds only inside a justOS checkout, as
+`justos/justbrowse/`.
+
+## License
+
+Copyright (C) 2026 Matthias Peterlini <https://matthiaspeterlini.tech>\
+Copyright (C) 2026 Andrea Di Giorgi <https://andreadigiorgi.tech>
+
+justBrowse is free software under the GNU GPL, version 3 or later
+([LICENSE](LICENSE)).

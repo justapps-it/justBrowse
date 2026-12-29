@@ -1,0 +1,3 @@
+! Example filter list
+||tracker.example^
+##.promo

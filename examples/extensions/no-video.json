@@ -1,0 +1,5 @@
+{
+  "about": "Example: hides video boxes and blocks video hosts",
+  "block": ["||youtube.com", "||youtube-nocookie.com", "||vimeo.com"],
+  "hide": [".video", ".yt"]
+}
