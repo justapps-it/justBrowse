@@ -68,6 +68,29 @@ fn shown(node)
         return false
     return get(s, "display").unwrap_or("") != "none" and get(s, "opacity").unwrap_or("1") != "0" and get(s, "visibility").unwrap_or("") != "hidden"
 
+fn label_of(node)
+    let text = ""
+    for k in node.kids
+        if k.tag == "#text"
+            text += k.text
+        else
+            text += label_of(k)
+    if trim(text) == ""
+        text = get(node.attrs, "value").unwrap_or("")
+    if trim(text) == ""
+        return "Submit"
+    return trim(text)
+
+fn control_width(p, node, width)
+    let fixed = p.px(node, "width", width, -1.0)
+    if fixed > 0.0
+        return fixed
+    if node.attrs["data-jw-kind"] == "submit"
+        return p.measure(label_of(node), 15.0, "medium") + 48.0
+    if node.attrs["data-jw-kind"] == "check"
+        return 0.0
+    return 240.0
+
 # Only the spaces between elements.
 fn blank(node)
     return node.tag == "#text" and trim(node.text) == ""
@@ -135,7 +158,7 @@ fn is_inline(node)
         return true
     let s = node.style
     let d = s["display"]
-    if d != "inline" or node.tag == "img"
+    if d != "inline" or node.tag == "img" or contains(node.attrs, "data-jw")
         return false
     if len(node.kids) == 0 and node.tag != "br"
         return true
@@ -249,6 +272,8 @@ fn natural(p, node, limit)
     let fixed = p.px(node, "width", limit, -1.0)
     if fixed >= 0.0
         return fixed
+    if contains(node.attrs, "data-jw")
+        return min(limit, p.px(node, "padding-left", limit, 0.0) + p.px(node, "padding-right", limit, 0.0) + control_width(p, node, limit))
     if node.tag == "img"
         return parse_float(get(node.attrs, "width").unwrap_or("")).unwrap_or(limit)
     let pad = p.px(node, "padding-left", limit, 0.0) + p.px(node, "padding-right", limit, 0.0)
@@ -411,8 +436,18 @@ fn block(p, node, x, y, width, shrink)
         let shown_w = min(inner, p.px(node, "width", width, w))
         height = p.px(node, "height", 0.0, h * shown_w / max(w, 1.0))
         # The image decoder reads PNG, JPEG and WebP only.
-        if src != "" and not contains(src, ".svg")
+        if src != ""
             push(p.ops, Op("image", left + pl, top + pt, shown_w, height, "", src))
+    elif contains(node.attrs, "data-jw")
+        let wide = min(inner, control_width(p, node, inner))
+        height = 40.0
+        let kind = node.attrs["data-jw-kind"]
+        if kind != "check" and kind != "hidden"
+            let op = Op("field", left + pl, top + pt, wide, height, "", node.attrs["data-jw"])
+            op.weight = kind
+            if kind == "submit"
+                op.href = label_of(node)
+            push(p.ops, op)
     elif node.tag == "table"
         height = table(p, node, left + pl, top + pt, inner)
     else

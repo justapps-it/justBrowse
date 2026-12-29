@@ -7,6 +7,7 @@ import values
 import style
 import layout
 import ext
+import form
 
 let WIDTH = 1000.0
 let HEIGHT = 700.0
@@ -24,6 +25,8 @@ let settings = false     # the list of extensions is showing
 let back = []
 let forward = []
 let shown = ""           # the address of the page on screen
+let forms = form.Forms()
+let typed = []           # what each control of the forms holds
 
 fn absolute(link)
     if starts_with(link, "http://") or starts_with(link, "https://") or link == ""
@@ -35,7 +38,8 @@ fn absolute(link)
         return join(slice(parts, 0, 3), "/") + link
     if len(parts) > 3
         parts = slice(parts, 0, -1)
-    return join(parts, "/") + "/" + link
+    let out = join(parts, "/") + "/" + link
+    return replace(out, "/./", "/")
 
 fn stopped(address)
     if ext.blocked(extensions, address)
@@ -51,18 +55,36 @@ fn prune(node)
     for kid in node.kids
         prune(kid)
 
-fn download(target)
+# `Some(reply)`, or `None` with the reason in `status`. `sent` is a form's
+# data for a POST.
+fn request(target, sent)
     if stopped(target)
-        return ""
-    match http.get(target, {"User-Agent": "justweb/0.1 (text and CSS)"})
+        return None
+    let headers = {"User-Agent": "justweb/0.1 (text and CSS)"}
+    let reply = nil
+    if sent == nil
+        reply = http.get(target, headers)
+    else
+        headers["Content-Type"] = "application/x-www-form-urlencoded"
+        reply = http.post(target, sent, headers)
+    match reply
         Ok(r) =>
             if r["status"] < 400
-                return r["body"]
+                return Some(r)
             status = "HTTP " + str(r["status"]) + ": " + target
         Err(e) => status = e
-    return ""
+    return None
+
+fn download(target)
+    let reply = request(target, nil)
+    if is_none(reply)
+        return ""
+    return reply.unwrap()["body"]
 
 fn go()
+    open(nil)
+
+fn open(sent)
     let target = trim(address)
     if not contains(target, "://")
         target = "https://" + target
@@ -71,14 +93,20 @@ fn go()
     status = ""
     blocked = 0
     let t0 = clock()
-    let source = download(target)
-    if source == ""
+    let reply = request(target, sent)
+    if is_none(reply)
         return
+    let source = reply.unwrap()["body"]
+    # Where redirects led: links are relative to it.
+    target = reply.unwrap()["url"]
+    address = target
     base = target
     let t1 = clock()
     let parsed = dom.parse(source)
     let root = parsed[0]
     prune(root)
+    forms = form.collect(root, -1, form.Forms())
+    typed = map(forms.controls, |c| c.value)
     let screen = values.Screen(WIDTH, HEIGHT)
     let sheet = css.Sheet()
     for node in find_all(root, "link", [])
@@ -139,6 +167,23 @@ fn follow(link)
         address = absolute(link)
         visit()
 
+fn submit(pressed)
+    let f = forms.forms[forms.controls[pressed].form]
+    let data = form.data(forms, pressed, typed)
+    let target = base
+    if f.action != ""
+        target = absolute(f.action)
+    let previous = shown
+    if f.method == "post"
+        address = target
+        open(data)
+    else
+        address = split(target, "?")[0] + "?" + data
+        open(nil)
+    if previous != "" and shown != previous
+        push(back, previous)
+        forward = []
+
 fn step(from, to)
     if len(from) == 0
         return
@@ -164,6 +209,14 @@ fn draw(op)
             column x: max(0.0, op.x), y: max(0.0, op.y), width: op.w, height: op.h, radius: op.radius, fill: op.color
         else
             column x: max(0.0, op.x), y: max(0.0, op.y), width: op.w, height: op.h, radius: op.radius, border: op.text
+    elif op.kind == "field"
+        let i = int(op.text)
+        if op.weight == "submit"
+            button op.href x: max(0.0, op.x), y: max(0.0, op.y), width: op.w, height: op.h, enter: true -> submit(i)
+        elif op.weight == "password"
+            input typed[i] x: max(0.0, op.x), y: max(0.0, op.y), width: op.w, height: op.h, password: true
+        else
+            input typed[i] x: max(0.0, op.x), y: max(0.0, op.y), width: op.w, height: op.h
     elif op.kind == "image"
         let fit = "cover"
         if op.weight == "contain"

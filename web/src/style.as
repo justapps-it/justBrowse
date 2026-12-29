@@ -3,7 +3,7 @@ import css
 import dom
 import values
 
-let BLOCK = {"html": 1, "body": 1, "div": 1, "p": 1, "h1": 1, "h2": 1, "h3": 1, "h4": 1, "h5": 1, "h6": 1, "ul": 1, "ol": 1, "li": 1, "section": 1, "article": 1, "header": 1, "footer": 1, "nav": 1, "main": 1, "aside": 1, "figure": 1, "figcaption": 1, "blockquote": 1, "pre": 1, "table": 1, "tr": 1, "form": 1, "details": 1, "center": 1, "tbody": 1, "thead": 1, "tfoot": 1, "summary": 1, "dl": 1, "dt": 1, "dd": 1, "hr": 1}
+let BLOCK = {"html": 1, "body": 1, "div": 1, "p": 1, "h1": 1, "h2": 1, "h3": 1, "h4": 1, "h5": 1, "h6": 1, "ul": 1, "ol": 1, "li": 1, "section": 1, "article": 1, "header": 1, "footer": 1, "nav": 1, "main": 1, "aside": 1, "figure": 1, "figcaption": 1, "blockquote": 1, "pre": 1, "table": 1, "tr": 1, "form": 1, "details": 1, "textarea": 1, "center": 1, "tbody": 1, "thead": 1, "tfoot": 1, "summary": 1, "dl": 1, "dt": 1, "dd": 1, "hr": 1}
 let NONE = {"head": 1, "style": 1, "script": 1, "noscript": 1, "template": 1, "meta": 1, "link": 1, "title": 1}
 let SIZES = {"h1": 2.0, "h2": 1.5, "h3": 1.17, "small": 0.83}
 let INHERITED = ["color", "font-size", "font-weight", "line-height", "text-align", "white-space", "text-transform", "visibility", "list-style", "list-style-type"]
@@ -96,6 +96,10 @@ fn compute(node, parents, inherited, sheet, hide, screen)
         style["color"] = "#6ea8ff"
 
     let a = node.attrs
+    if tag == "input" or tag == "button" or tag == "select" or tag == "textarea"
+        style["display"] = "inline-block"
+    if tag == "input" and get(a, "type").unwrap_or("") == "hidden"
+        style["display"] = "none"
     if contains(a, "bgcolor")
         style["background-color"] = a["bgcolor"]
     if tag == "font" and contains(a, "color")

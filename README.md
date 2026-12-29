@@ -46,7 +46,9 @@ JUSTWEB_URL=https://news.ycombinator.com ./target/release/arcc run ../justBrowse
 - **HTML and CSS**: selectors with classes, ids, attributes, `:not`, `:first-child`
   and `::before`; variables, `calc()`, `clamp()`, media queries.
 - **Layout**: blocks, lines of text, flexbox, grids, tables, sticky bars.
-- **Pictures**: PNG, JPEG and WebP, backgrounds and masks.
+- **Pictures**: PNG, JPEG, WebP and SVG files, backgrounds and masks.
+- **Forms and logins**: text and password fields, GET and POST, cookies kept
+  while the browser is open. Only on sites that work without JavaScript.
 - **Ad blocker**: common ad and tracker hosts, ad boxes and cookie banners.
 
 ## Extensions
@@ -71,8 +73,9 @@ A `.txt` file is a filter list; only `||host^`, plain pieces of addresses and
 
 ## What does not work yet
 
-- JavaScript, forms (in just web), cookies, logins, video.
-- SVG pictures, shadows, most gradients, animations.
+- JavaScript, so Google's apps and most large sites' logins; video.
+- Saved passwords, cookies kept after closing, file uploads.
+- SVG written inside a page, shadows, most gradients, animations.
 - Many pages look different from a full browser; large ones take a few seconds.
 - just web does not run on justOS yet.
 
