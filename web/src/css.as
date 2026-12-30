@@ -7,16 +7,21 @@ struct Rule
     weight
     decls
     pseudo
+    needs       # names the ancestors must carry, to turn a rule down early
 
 struct Sheet
     index = {}
     count = 0
 
     fn add(self, selector, decls)
-        let tokens = split(replace(replace(selector, ">", " > "), "\n", " "))
+        let spaced = replace(replace(selector, ">", " > "), "\n", " ")
+        # "a+b" and "a~b" are written without spaces; "[x~=y]" is left alone.
+        if not contains(spaced, "(")
+            spaced = replace(replace(replace(spaced, "+", " + "), "~", " ~ "), " ~ =", "~=")
+        let tokens = split(spaced)
         let parts = []
         let links = []     # links[i]: how parts[i] is joined to parts[i + 1]
-        let child = false
+        let link = " "
         let pseudo = ""
         let weight = 0
         for t in tokens
@@ -24,8 +29,8 @@ struct Sheet
             t = replace(t, ":link", "")
             if t == ""
                 continue
-            if t == ">"
-                child = true
+            if t == ">" or t == "+" or t == "~"
+                link = t
                 continue
             if t == ":root"
                 t = "html"
@@ -45,15 +50,16 @@ struct Sheet
                     return
                 for other in split(closed[0], ",")
                     # States such as :focus never hold here.
-                    if not contains(split(other, "[")[0], ":")
+                    let bare = without_places(split(other, "[")[0])
+                    if not contains(bare, ":")
                         push(nots, compound(other))
                 t = pieces[0] + join(slice(closed, 1), ")")
                 if len(pieces) > 2
                     t += ":not(" + join(slice(pieces, 2), ":not(")
             if t == ""
                 t = "*"
-            let plain = replace(replace(t, ":first-child", ""), ":last-child", "")
-            if contains(split(plain, "[")[0], ":") or t == "+" or t == "~"
+            let plain = without_places(t)
+            if contains(split(plain, "[")[0], ":") 
                 return
             let c = compound(t)
             c.nots = nots
@@ -67,9 +73,9 @@ struct Sheet
             if c.tag != ""
                 weight += 1
             if len(parts) > 0
-                push(links, child)
+                push(links, link)
             push(parts, c)
-            child = false
+            link = " "
         if len(parts) == 0
             return
         let last = parts[-1]
@@ -83,25 +89,35 @@ struct Sheet
         self.count += 1
         if not contains(self.index, key)
             self.index[key] = []
-        push(self.index[key], Rule(parts, links, weight * 100000 + self.count, decls, pseudo))
+        let needs = []
+        for i in 0..len(links)
+            if links[i] == " " or links[i] == ">"
+                for name in names(parts[i])
+                    push(needs, name)
+        push(self.index[key], Rule(parts, links, weight * 100000 + self.count, decls, pseudo, needs))
 
 struct Compound
     tag
     id
     classes
     attrs        # [name, operator, value]
-    place        # "first", "last" or ""
+    place        # "first-child", "last-child", "first-of-type", "last-of-type" or ""
     nots         # compounds that must not fit
+
+let PLACES = ["first-child", "last-child", "first-of-type", "last-of-type"]
+
+fn without_places(t)
+    for name in PLACES
+        t = replace(t, ":" + name, "")
+    return t
 
 fn compound(t)
     let attrs = []
     let place = ""
-    if contains(t, ":first-child")
-        place = "first"
-        t = replace(t, ":first-child", "")
-    elif contains(t, ":last-child")
-        place = "last"
-        t = replace(t, ":last-child", "")
+    for name in PLACES
+        if contains(t, ":" + name)
+            place = name
+            t = replace(t, ":" + name, "")
     if contains(t, "[")
         let pieces = split(t, "[")
         t = pieces[0]
@@ -137,7 +153,11 @@ fn compound(t)
 
 fn declarations(body)
     let out = []
-    for d in split(body, ";")
+    let parts = split(body, ";")
+    # A "data:" address may hold ";" between its parentheses.
+    if contains(body, "url(\"data:") or contains(body, "url('data:") or contains(body, "url(data:")
+        parts = values.top_split(body, ";")
+    for d in parts
         let at = index_of(d, ":")
         if is_some(at)
             let name = trim(slice(d, 0, at.unwrap()))
@@ -148,27 +168,140 @@ fn declarations(body)
                 push(out, [name, value])
     return out
 
+# Does this window (dark, with a mouse, wider than tall) answer the query of
+# an "@media" rule? Commas and "or" join alternatives, "and" conditions.
 fn media_matches(query, width)
-    # The window is wider than tall, has a mouse and no forced colors.
-    for no in ["forced-colors", "prefers-contrast", "orientation: portrait", "max-aspect-ratio: 1", "hover: none", "pointer: coarse"]
-        if contains(query, no)
+    let q = trim(replace(replace(lower(query), "@media", ""), "\n", " "))
+    return any(values.top_split(q, ","), |one| condition(one, width))
+
+fn condition(text, width)
+    let words = values.top_split(replace(replace(text, "and(", "and ("), ")and", ") and"), " ")
+    if len(words) == 0
+        return true
+    if words[0] == "not"
+        return not condition(join(slice(words, 1), " "), width)
+    if contains(words, "or")
+        return any(split(join(words, " "), " or "), |one| condition(one, width))
+    return all(words, |w| term(w, width))
+
+fn term(word, width)
+    if word == "and" or word == "only" or word == "screen" or word == "all"
+        return true
+    if not starts_with(word, "(")
+        return false      # print, speech
+    let inner = trim(slice(word, 1, -1))
+    if starts_with(inner, "(") or starts_with(inner, "not ")
+        return condition(inner, width)
+    let flat = replace(inner, " ", "")
+    for yes in ["hover:hover", "pointer:fine", "prefers-color-scheme:dark", "orientation:landscape", "prefers-reduced-motion:no-preference"]
+        if flat == yes
+            return true
+    for no in ["forced-colors", "prefers-contrast", "prefers-color-scheme", "prefers-reduced", "orientation", "hover", "pointer", "max-aspect-ratio:1"]
+        if starts_with(flat, no)
             return false
-    if contains(query, "print") or contains(query, "prefers-reduced-motion: reduce") or contains(query, "prefers-color-scheme: light")
-        return false
-    for part in split(query, "(")
-        let inner = split(part, ")")[0]
-        let kv = split(inner, ":")
-        if len(kv) == 2
-            let px = parse_float(replace(replace(trim(kv[1]), "px", ""), "em", "")).unwrap_or(0.0)
-            if contains(kv[1], "em")
-                px = px * 16.0
-            if trim(kv[0]) == "min-width" and width < px
-                return false
-            if trim(kv[0]) == "max-width" and width > px
-                return false
+    let colon = split(inner, ":")
+    if len(colon) == 2
+        let name = trim(colon[0])
+        let side = 700.0
+        if ends_with(name, "width")
+            side = width
+        let edge = measure_of(colon[1], width)
+        if starts_with(name, "min-")
+            return side >= edge
+        if starts_with(name, "max-")
+            return side <= edge
+        return true
+    if contains(inner, "<") or contains(inner, ">") or contains(inner, "=")
+        return ranged(inner, width)
+    return true
+
+fn measure_of(text, width)
+    return values.length(trim(text), width, 16.0, values.Screen(width, 700.0), 0.0)
+
+# "width <= 600px", "400px < width <= 800px"
+fn ranged(inner, width)
+    let s = inner
+    for op in ["<", ">", "="]
+        s = replace(s, op, " " + op + " ")
+    s = replace(replace(s, "<  =", "<="), ">  =", ">=")
+    let t = values.top_split(s, " ")
+    let i = 1
+    while i + 1 < len(t)
+        let side = []
+        for part in [t[i - 1], t[i + 1]]
+            if ends_with(part, "width")
+                push(side, width)
+            elif ends_with(part, "height")
+                push(side, 700.0)
+            else
+                push(side, measure_of(part, width))
+        let ok = side[0] == side[1]
+        if t[i] == "<"
+            ok = side[0] < side[1]
+        elif t[i] == ">"
+            ok = side[0] > side[1]
+        elif t[i] == "<="
+            ok = side[0] <= side[1]
+        elif t[i] == ">="
+            ok = side[0] >= side[1]
+        if not ok
+            return false
+        i += 2
     return true
 
 fn parse(sheet, source, width)
+    parse_scoped(sheet, source, width, "")
+
+# ":is(a, b)" and ":where(a, b)" written out: one selector for each choice.
+fn alternatives(selector)
+    let at = nil
+    for name in [":is(", ":where("]
+        let found = index_of(selector, name)
+        if is_some(found) and (at == nil or found.unwrap() > at)
+            at = found.unwrap()
+    if at == nil
+        return [selector]
+    let rest = slice(selector, at)
+    let open = index_of(rest, "(").unwrap()
+    let c = chars(slice(rest, open + 1))
+    let depth = 1
+    for i in 0..len(c)
+        if c[i] == "("
+            depth += 1
+        elif c[i] == ")"
+            depth -= 1
+            if depth == 0
+                let out = []
+                for choice in values.top_split(join(slice(c, 0, i), ""), ",")
+                    if len(out) < 32
+                        extend(out, alternatives(slice(selector, 0, at) + trim(choice) + join(slice(c, i + 1), "")))
+                return out
+    return [selector]
+
+# A selector of a shadow root's styles, seen from the page: ":host" is the
+# element that holds the root, everything else is inside it.
+fn scoped(selector, tag)
+    if tag == ""
+        return selector
+    let host = tag + "[data-shadow]"
+    if starts_with(selector, ":host(")
+        let c = chars(slice(selector, 6))
+        let depth = 1
+        for i in 0..len(c)
+            if c[i] == "("
+                depth += 1
+            elif c[i] == ")"
+                depth -= 1
+                if depth == 0
+                    return host + join(slice(c, 0, i), "") + join(slice(c, i + 1), "")
+        return ""
+    if starts_with(selector, ":host")
+        return host + slice(selector, 5)
+    if starts_with(selector, "::slotted(")
+        return host + " " + replace(slice(selector, 10), ")", "")
+    return host + " " + selector
+
+fn parse_scoped(sheet, source, width, scope)
     # Comments first.
     let pieces = split(source, "/*")
     for i in 1..len(pieces)
@@ -198,22 +331,59 @@ fn parse(sheet, source, width)
                 # ends this piece closes them.
                 if i == len(opens) - 2
                     continue
-                if starts_with(head, "@media") and media_matches(head, width)
+                let layer = starts_with(head, "@layer") or (starts_with(head, "@supports") and not starts_with(head, "@supports not"))
+                if layer or (starts_with(head, "@media") and media_matches(head, width))
                     inside += 1
                 else
                     skipping += 1
             elif i == len(opens) - 2
                 let decls = declarations(opens[-1])
                 for selector in values.top_split(head, ",")
-                    sheet.add(trim(selector), decls)
+                    for plain in alternatives(trim(selector))
+                        let one = scoped(plain, scope)
+                        if one != ""
+                            sheet.add(one, decls)
 
+# The tag, id and classes a compound asks for, as keys of one set.
+fn names(c)
+    let out = map(c.classes, |name| "." + name)
+    if c.id != ""
+        push(out, "#" + c.id)
+    if c.tag != ""
+        push(out, c.tag)
+    return out
+
+# Counts an element's names into the set of those above, or out of it.
+fn see(seen, node, step)
+    let own = map(node.classes, |name| "." + name)
+    push(own, node.tag)
+    if contains(node.attrs, "id")
+        push(own, "#" + node.attrs["id"])
+    for name in own
+        let n = get(seen, name).unwrap_or(0) + step
+        if n > 0
+            seen[name] = n
+        else
+            remove(seen, name)
+
+# The cheapest tests first: most rules fail on a tag or a class.
 fn fits(c, node)
-    if any(c.nots, |other| fits(other, node))
+    if c.tag != "" and c.tag != node.tag
         return false
-    if c.place == "first" and node.first != true
+    for name in c.classes
+        if not contains(node.classes, name)
+            return false
+    if c.id != "" and get(node.attrs, "id").unwrap_or("") != c.id
         return false
-    if c.place == "last" and node.last != true
-        return false
+    if c.place != ""
+        if c.place == "first-child" and node.first != true
+            return false
+        if c.place == "last-child" and node.last != true
+            return false
+        if c.place == "first-of-type" and node.first_type != true
+            return false
+        if c.place == "last-of-type" and node.last_type != true
+            return false
     for a in c.attrs
         if not contains(node.attrs, a[0])
             return false
@@ -228,12 +398,8 @@ fn fits(c, node)
             return false
         if a[1] == "~=" and not contains(split(v), a[2])
             return false
-    if c.tag != "" and c.tag != node.tag
-        return false
-    if c.id != "" and get(node.attrs, "id").unwrap_or("") != c.id
-        return false
-    for name in c.classes
-        if not contains(node.classes, name)
+    for other in c.nots
+        if fits(other, node)
             return false
     return true
 
@@ -241,22 +407,29 @@ fn matches(rule, node, parents)
     if not fits(rule.parts[-1], node)
         return false
     let p = len(parents) - 1
+    let at = node
     let i = len(rule.parts) - 2
     while i >= 0
-        if rule.links[i]
-            if p < 0 or not fits(rule.parts[i], parents[p])
+        let link = rule.links[i]
+        if link == "+" or link == "~"
+            # An element before this one, under the same parent.
+            at = at.prev
+            while link == "~" and at != nil and not fits(rule.parts[i], at)
+                at = at.prev
+            if at == nil or not fits(rule.parts[i], at)
                 return false
         else
-            while p >= 0 and not fits(rule.parts[i], parents[p])
+            while link == " " and p >= 0 and not fits(rule.parts[i], parents[p])
                 p -= 1
-            if p < 0
+            if p < 0 or not fits(rule.parts[i], parents[p])
                 return false
-        p -= 1
+            at = parents[p]
+            p -= 1
         i -= 1
     return true
 
 # The declarations that apply to `node`, weakest first.
-fn matching(sheet, node, parents)
+fn matching(sheet, node, parents, seen)
     let keys = ["*", node.tag]
     if contains(node.attrs, "id")
         push(keys, "#" + node.attrs["id"])
@@ -266,7 +439,12 @@ fn matching(sheet, node, parents)
     for k in keys
         if contains(sheet.index, k)
             for rule in sheet.index[k]
-                if matches(rule, node, parents)
+                let possible = true
+                for name in rule.needs
+                    if not contains(seen, name)
+                        possible = false
+                        break
+                if possible and matches(rule, node, parents)
                     push(found, rule)
     sort(found, |r| r.weight)
     return found

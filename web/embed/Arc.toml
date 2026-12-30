@@ -1,0 +1,5 @@
+[app]
+name = "embed"
+title = "embed page.js"
+version = "0.1.0"
+app_id = "it.justapps.justweb.embed"

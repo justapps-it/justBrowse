@@ -5,8 +5,9 @@ struct Control
     form         # index of its form
     name
     value
-    kind         # "text", "password", "hidden", "submit", "check"
+    kind         # "text", "textarea", "password", "hidden", "submit", "check", "radio"
     sent = true
+    choices = []  # of a "select": [value, text] of each option
 
 struct Form
     action
@@ -37,9 +38,12 @@ fn control(node, form)
     if node.tag == "button"
         if kind == "button" or kind == "reset"
             return nil
+        # Outside a form a button is drawn as the page styles it.
+        if form < 0
+            return nil
         return Control(form, name, value, "submit", false)
     if node.tag == "textarea"
-        return Control(form, name, text_of(node), "text")
+        return Control(form, name, get(a, "value").unwrap_or(text_of(node)), "textarea")
     if node.tag == "select"
         let all = options(node, [])
         if len(all) == 0
@@ -48,7 +52,12 @@ fn control(node, form)
         let option = all[0]
         if len(chosen) > 0
             option = chosen[0]
-        return Control(form, name, get(option.attrs, "value").unwrap_or(trim(text_of(option))), "hidden")
+        let out = Control(form, name, get(option.attrs, "value").unwrap_or(trim(text_of(option))), "select")
+        out.choices = map(all, |o| [get(o.attrs, "value").unwrap_or(trim(text_of(o))), trim(text_of(o))])
+        # What was chosen on screen wins over what the page was written with.
+        if contains(a, "value") and any(out.choices, |choice| choice[0] == value)
+            out.value = value
+        return out
     if kind == "submit" or kind == "image"
         return Control(form, name, value, "submit", false)
     if kind == "hidden"
@@ -66,18 +75,60 @@ fn control(node, form)
 
 # Finds every form, and tells each control's element which one it is.
 fn collect(node, form, out)
+    # <input type=button> looks and behaves as a button with that text.
+    let typed_as = lower(get(node.attrs, "type").unwrap_or(""))
+    if node.tag == "input" and (typed_as == "button" or typed_as == "reset")
+        node.tag = "button"
+        node.kids = [dom.Node("#text", {}, [], [], get(node.attrs, "value").unwrap_or(""))]
     if node.tag == "form"
         form = len(out.forms)
         push(out.forms, Form(get(node.attrs, "action").unwrap_or(""), lower(get(node.attrs, "method").unwrap_or("get"))))
-    if form >= 0 and (node.tag == "input" or node.tag == "button" or node.tag == "textarea" or node.tag == "select")
+    # Fields outside any form are controls too: scripts read them.
+    if node.tag == "input" or node.tag == "button" or node.tag == "textarea" or node.tag == "select"
         let c = control(node, form)
         if c != nil
             node.attrs["data-jw"] = str(len(out.controls))
             node.attrs["data-jw-kind"] = c.kind
+            if c.kind == "check" and lower(get(node.attrs, "type").unwrap_or("")) == "radio"
+                node.attrs["data-jw-kind"] = "radio"
+                c.kind = "radio"
             push(out.controls, c)
     for k in node.kids
         collect(k, form, out)
     return out
+
+# The first tick box or radio button within "node", as its number.
+fn first_tick(node)
+    let kind = get(node.attrs, "data-jw-kind").unwrap_or("")
+    if kind == "check" or kind == "radio"
+        return node.attrs["data-jw"]
+    for k in node.kids
+        let found = first_tick(k)
+        if found != ""
+            return found
+    return ""
+
+# A click on a <label> ticks its box: the one it names, or the one inside it.
+fn labels(node, ids, out)
+    if node.tag == "label"
+        push(out, node)
+    let kind = get(node.attrs, "data-jw-kind").unwrap_or("")
+    if (kind == "check" or kind == "radio") and contains(node.attrs, "id")
+        ids[node.attrs["id"]] = node.attrs["data-jw"]
+    for k in node.kids
+        labels(k, ids, out)
+    return out
+
+fn link_labels(root)
+    let ids = {}
+    for node in labels(root, ids, [])
+        let at = ""
+        if contains(node.attrs, "for")
+            at = get(ids, node.attrs["for"]).unwrap_or("")
+        else
+            at = first_tick(node)
+        if at != ""
+            node.attrs["data-jl"] = at
 
 let HEX = "0123456789ABCDEF"
 

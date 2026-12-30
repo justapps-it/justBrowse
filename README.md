@@ -14,15 +14,15 @@
 
 > [!IMPORTANT]
 > justBrowse is an experiment, **not a replacement for Chrome or Firefox**.
-> It runs no JavaScript and supports only part of CSS.
+> It supports only part of CSS and of what scripts expect from a browser.
 
 ## Two browsers in one repository
 
 | | **just web** (`web/`) | **just browse** (`app/`) |
 |---|---|---|
 | What it is | a CSS layout engine that draws the page | a fast text reader |
-| Runs on | Linux, with justScript's `main` | justOS |
-| Has | ad blocker, extensions, back and forward | tabs, bookmarks, history, find in page, text size |
+| Runs on | Linux, with justScript's `main`; justOS | justOS, where it is called Point |
+| Has | JavaScript, ad blocker, extensions, back and forward | tabs, bookmarks, history, find in page, text size |
 
 ## Try it
 
@@ -46,10 +46,61 @@ JUSTWEB_URL=https://news.ycombinator.com ./target/release/arcc run ../justBrowse
 - **HTML and CSS**: selectors with classes, ids, attributes, `:not`, `:first-child`
   and `::before`; variables, `calc()`, `clamp()`, media queries.
 - **Layout**: blocks, lines of text, flexbox, grids, tables, sticky bars.
-- **Pictures**: PNG, JPEG, WebP and SVG files, backgrounds and masks.
+- **Pictures**: PNG, JPEG, GIF, WebP and SVG files, backgrounds and masks.
 - **Forms and logins**: text and password fields, GET and POST, cookies kept
-  while the browser is open. Only on sites that work without JavaScript.
+  while the browser is open.
 - **Ad blocker**: common ad and tracker hosts, ad boxes and cookie banners.
+
+## JavaScript
+
+The scripts of a page run in [QuickJS](https://bellard.org/quickjs/), through
+justScript's `js` module. The browser's side of them (the DOM, events, timers,
+`fetch`) is [`web/page.js`](web/page.js). After changing it, run
+`arcc run embed` from `web/`. You can turn JavaScript off in the settings, or
+start with `JUSTWEB_JS=0`.
+
+- Scripts cannot read your files or run programs, and cannot send the
+  browser's cookies to other sites. These rules are much simpler than a real
+  browser's and nobody has audited them: do not rely on them for anything
+  sensitive.
+- ES modules (`type="module"`) do not run, so many modern sites stay as they
+  are without scripts.
+- Scripts cannot measure or animate what is on screen, and do not see scrolling.
+- A click reaches a script only on the text or the control of an element.
+- `localStorage` is kept only while the page is open.
+- Each script has 2 seconds, and a page 8 seconds in all.
+- While a script or a request runs, the window waits.
+
+## Full mode
+
+Video, Gmail and other large web apps are beyond just web. The window button in
+the toolbar opens the current page with the system's own web engine instead
+(WebKit on Linux and macOS, WebView2 on Windows), in a separate window. There
+the page is not drawn by just web, its ad blocker and extensions do not apply,
+and logins are saved on disk in `~/.arc/webview`.
+
+Install the helper once, from the justScript directory (Linux needs
+`libwebkit2gtk-4.1-dev`):
+
+```sh
+cargo install --locked --path tools/arc-webview
+```
+
+## On justOS
+
+The browser of justOS is Point (just browse): links of the system open in it.
+just web is a second app: open **just web** from the launcher. It has been tried only
+in QEMU, on local pages, not on a real computer, and HTTPS to real sites from
+justOS has not been tried. There:
+
+- JavaScript runs on QuickJS; each run is stopped after 2 seconds and local
+  time is UTC.
+- Pictures are PNG, JPEG, GIF, WebP and SVG. SVG text, clip paths, masks,
+  filters, dashes and embedded images are not drawn, and an `<svg>` written
+  inside the HTML is not shown.
+- A page is drawn 1000 units wide and scaled down to fit a smaller window.
+- Full mode opens the page in Firefox, which justOS has in its Store, and says
+  so when it is not installed.
 
 ## Extensions
 
@@ -73,11 +124,11 @@ A `.txt` file is a filter list; only `||host^`, plain pieces of addresses and
 
 ## What does not work yet
 
-- JavaScript, so Google's apps and most large sites' logins; video.
+- Google's apps, and in general large web apps and their logins; video.
 - Saved passwords, cookies kept after closing, file uploads.
 - SVG written inside a page, shadows, most gradients, animations.
 - Many pages look different from a full browser; large ones take a few seconds.
-- just web does not run on justOS yet.
+- Very long pages are cut at 100,000 pixels.
 
 The limits of just browse are listed in [LIMITS.md](LIMITS.md) (in Italian).
 

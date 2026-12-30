@@ -48,7 +48,9 @@ fn length(value, whole, font, screen, fallback)
 
 # a + b - c * d, as inside calc().
 fn sum_of(text, whole, font, screen, fallback)
-    let tokens = top_split(text, " ")
+    # "*" and "/" need no spaces around them.
+    let spaced = replace(replace(text, "*", " * "), "/", " / ")
+    let tokens = top_split(spaced, " ")
     if len(tokens) == 1
         return length(tokens[0], whole, font, screen, fallback)
     let total = 0.0

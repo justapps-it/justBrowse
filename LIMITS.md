@@ -46,3 +46,34 @@ provate su justOS.
   scorrere fino al punto.
 - **Pagine molto dense** (550 KB di testo e link) richiedono circa 0,2 s: è il
   costo della macchina virtuale.
+
+## just web su justOS
+
+Il browser di sistema di justOS è Point (just browse): i link si aprono lì.
+just web è un'app a parte. Provato in QEMU con pagine locali, non su un computer vero. L'HTTPS verso siti
+veri da justOS non è stato provato.
+
+- **JavaScript**: motore QuickJS. Ogni esecuzione è fermata dopo 2 secondi e
+  l'ora locale è UTC. Valgono anche i limiti del JavaScript scritti sopra.
+- **Immagini PNG, JPEG, GIF, WebP e SVG** (`justimage`). Degli SVG non si
+  disegnano testo, ritagli, maschere, filtri, tratteggi e immagini incluse. Un
+  `<svg>` scritto dentro l'HTML non si vede.
+- **La pagina è larga 1000** e viene rimpicciolita se la finestra è più stretta.
+  Le unità `vh` e le media query di altezza contano una finestra alta 700,
+  qualunque sia quella vera.
+- **Moduli**: un `select` passa all'opzione successiva a ogni clic (niente
+  menu); `reset` non fa nulla.
+- **Immagini che non si caricano**: non compare il testo alternativo.
+- **Caratteri**: con le grazie, il greco e il cirillico ripiegano su un altro
+  carattere; diversi simboli rari mancano.
+- **Aprire un link dal sistema** con just web non è stato provato.
+- **Le larghezze del testo sono stimate** da tabelle per Allo: a volte lo spazio
+  tra le parole è un po' più largo o più stretto del normale.
+- **La modalità completa** apre Firefox (nel Negozio di justOS); se non è installato, lo dice e basta.
+- **I file di una pagina si scaricano uno alla volta.** justOS riusa la
+  connessione; dal computer, dietro un proxy, justScript ne apre una per file
+  (un limite della libreria `ureq`) e le pagine con molti fogli di stile sono
+  più lente.
+- **Tempi misurati**: una pagina di prova molto lunga si disegna in 4,2 s in
+  QEMU senza accelerazione, contro 0,27 s sul computer. Su un computer vero con
+  justOS non è stato misurato niente.
